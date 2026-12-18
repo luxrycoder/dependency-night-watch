@@ -20,13 +20,60 @@ export function repairPrompt({ name, from, to, failure }: RepairRequest): string
   ].join("\n");
 }
 
+/** Free OpenRouter models that Tirion lists with tool support, in the order to try them. */
+export const DEFAULT_MODELS = [
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "z-ai/glm-5.3:free",
+  "google/gemma-4-31b-it:free",
+];
+const COOLDOWN_MS = 30 * 60_000;
+const unavailableUntil = new Map<string, number>();
+export const resetModelCooldowns = () => unavailableUntil.clear();
+
+/**
+ * NIGHT_WATCH_TIRION_MODELS="a,b,c" in order of preference ("default" means Tirion's saved
+ * default model), else the single NIGHT_WATCH_TIRION_MODEL, else DEFAULT_MODELS.
+ */
+function modelList(): string[] {
+  const list = process.env.NIGHT_WATCH_TIRION_MODELS ?? process.env.NIGHT_WATCH_TIRION_MODEL;
+  return list ? list.split(",").map((m) => m.trim()).filter(Boolean) : DEFAULT_MODELS;
+}
+
+class ProviderProblem extends Error {}
+
+/** The model or provider is the problem (removed, rate-limited, out of quota), not the repair. */
+const isProviderProblem = (text: string, code: unknown) =>
+  code === 75 || /provider request failed|rate.?limit|quota|unavailable for free|too many requests/i.test(text);
+
 /**
  * Runs Tirion headless inside `dir` to repair the code. Returns normally when Tirion
- * reports success; throws otherwise. `NIGHT_WATCH_TIRION_JS` points at a Node script that
- * replaces the real binary (tests); `NIGHT_WATCH_TIRION` overrides the executable path, `NIGHT_WATCH_TIRION_MODEL` the model
- * for this run (otherwise Tirion's saved default is used).
+ * reports success; throws otherwise. If a model is gone or rate-limited, the next one in the
+ * list is tried, and the bad one is skipped for 30 minutes.
+ * `NIGHT_WATCH_TIRION_JS` points at a Node script that replaces the real binary (tests);
+ * `NIGHT_WATCH_TIRION` overrides the executable path.
  */
 export async function repairWithTirion(request: RepairRequest): Promise<void> {
+  const tried: string[] = [];
+  let last: Error | undefined;
+  for (const model of modelList()) {
+    if ((unavailableUntil.get(model) ?? 0) > Date.now()) continue;
+    try {
+      return await runOnce(request, model);
+    } catch (error) {
+      if (!(error instanceof ProviderProblem)) throw error;
+      unavailableUntil.set(model, Date.now() + COOLDOWN_MS);
+      tried.push(model);
+      last = error;
+    }
+  }
+  throw new Error(
+    tried.length
+      ? `No Tirion model was usable (tried ${tried.join(", ")}). Last error: ${last?.message}`
+      : "No Tirion model is available right now: all are cooling down after errors",
+  );
+}
+
+async function runOnce(request: RepairRequest, model: string): Promise<void> {
   const script = process.env.NIGHT_WATCH_TIRION_JS;
   const [file, prefix] = script ? [process.execPath, [script]] : [process.env.NIGHT_WATCH_TIRION ?? "tirion", []];
   const out = mkdtempSync(join(tmpdir(), "nw-tirion-"));
@@ -44,7 +91,7 @@ export async function repairWithTirion(request: RepairRequest): Promise<void> {
       "--format", "result-json",
       "--result-file", resultFile,
       "--ephemeral",
-      ...(process.env.NIGHT_WATCH_TIRION_MODEL ? ["--build-base-model", process.env.NIGHT_WATCH_TIRION_MODEL] : []),
+      ...(model === "default" ? [] : ["--build-base-model", model]),
     ];
     const result = await runTool(file, args, { cwd: request.dir, timeoutMs: (FIFTEEN_MINUTES + 60) * 1000 });
     if (result.code !== 0) {
@@ -56,7 +103,8 @@ export async function repairWithTirion(request: RepairRequest): Promise<void> {
       } catch {
         // no result file: use stderr
       }
-      throw new Error(`Tirion did not finish (exit ${result.code}): ${detail}`);
+      const message = `Tirion did not finish (exit ${result.code}, model ${model}): ${detail}`;
+      throw isProviderProblem(detail, result.code) ? new ProviderProblem(message) : new Error(message);
     }
   } finally {
     rmSync(out, { recursive: true, force: true });

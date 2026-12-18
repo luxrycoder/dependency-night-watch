@@ -17,7 +17,9 @@ Verifier when PRs are opened.
 If the tests fail after the update, **Tirion** (headless, `--access workspace`, `fail-on-ask`, sandbox required)
 gets the test output and up to two tries to fix the project's code. The tests are re-run by Night Watch,
 not trusted to Tirion; the repair is committed only if they pass. Set `NIGHT_WATCH_REPAIR=off` to skip
-it, and `NIGHT_WATCH_TIRION_MODEL=<model>` to pick the model for the run (otherwise Tirion's saved default).
+it, and `NIGHT_WATCH_TIRION_MODELS=a,b,c` to choose the models, in order (`default` = Tirion's saved model). The default
+list is three free OpenRouter models. If one is removed or rate-limited, the next is tried and the bad one is
+skipped for 30 minutes; if all fail, that attempt counts as failed and the run carries on.
 
 Needs Node 24+.
 

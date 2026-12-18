@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, test } from "node:test";
-import { repairWithTirion } from "../src/tirion.ts";
+import { repairWithTirion, resetModelCooldowns } from "../src/tirion.ts";
 import { updateInWorktree } from "../src/worktree.ts";
 
 const fixtures = join(import.meta.dirname, "fixtures");
@@ -27,7 +27,8 @@ before(() => {
   process.env.NIGHT_WATCH_TIRION_JS = join(fixtures, "fake-tirion.mjs");
 });
 afterEach(() => {
-  for (const v of ["FAKE_NEED_FIX", "FAKE_TIRION_EXIT", "FAKE_TIRION_NOOP", "FAKE_TIRION_LOG"]) delete process.env[v];
+  resetModelCooldowns();
+  for (const v of ["NIGHT_WATCH_TIRION_MODELS", "FAKE_TIRION_BAD_MODELS", "FAKE_NEED_FIX", "FAKE_TIRION_EXIT", "FAKE_TIRION_NOOP", "FAKE_TIRION_LOG"]) delete process.env[v];
 });
 after(() => {
   delete process.env.NIGHT_WATCH_NPM_CLI;
@@ -80,4 +81,52 @@ test("a repair that does not fix the tests is rejected after the allowed rounds"
   await assert.rejects(updateInWorktree(repo, "left", "2.0.0", { repair: repairWithTirion, rounds: 2 }), /npm test failed/);
   assert.equal(readFileSync(log, "utf8").trim().split("\n").length, 2);
   assert.equal(git(repo, "branch", "--list", "night-watch/*").trim(), "");
+});
+
+const modelsTried = (log: string) =>
+  readFileSync(log, "utf8").trim().split("\n").map((line) => {
+    const args = JSON.parse(line) as string[];
+    return args[args.indexOf("--build-base-model") + 1];
+  });
+
+function logFile(): string {
+  const log = join(mkdtempSync(join(tmpdir(), "nw-log-")), "args.log");
+  roots.push(join(log, ".."));
+  process.env.FAKE_TIRION_LOG = log;
+  return log;
+}
+
+const request = () => ({ dir: makeRepo(), name: "left", from: "^1.0.0", to: "2.0.0", failure: "x" });
+
+test("a removed model falls through to the next one and is skipped afterwards", async () => {
+  process.env.NIGHT_WATCH_TIRION_MODELS = "gone:free, good:free";
+  process.env.FAKE_TIRION_BAD_MODELS = "gone:free";
+  const log = logFile();
+  await repairWithTirion(request());
+  await repairWithTirion(request());
+  assert.deepEqual(modelsTried(log), ["gone:free", "good:free", "good:free"]);
+});
+
+test("when every model is unusable the error says which were tried", async () => {
+  process.env.NIGHT_WATCH_TIRION_MODELS = "a:free,b:free";
+  process.env.FAKE_TIRION_BAD_MODELS = "a:free,b:free";
+  const log = logFile();
+  await assert.rejects(repairWithTirion(request()), /No Tirion model was usable \(tried a:free, b:free\)/);
+  assert.deepEqual(modelsTried(log), ["a:free", "b:free"]);
+  await assert.rejects(repairWithTirion(request()), /all are cooling down/);
+});
+
+test("a failure that is not the model being unavailable does not try other models", async () => {
+  process.env.NIGHT_WATCH_TIRION_MODELS = "a:free,b:free";
+  process.env.FAKE_TIRION_EXIT = "1";
+  const log = logFile();
+  await assert.rejects(repairWithTirion(request()), /Tirion did not finish/);
+  assert.deepEqual(modelsTried(log), ["a:free"]);
+});
+
+test("the word default uses Tirion's saved model", async () => {
+  process.env.NIGHT_WATCH_TIRION_MODELS = "default";
+  const log = logFile();
+  await repairWithTirion(request());
+  assert.ok(!readFileSync(log, "utf8").includes("--build-base-model"));
 });

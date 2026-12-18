@@ -4,6 +4,11 @@ import { join } from "node:path";
 
 const args = process.argv.slice(2);
 if (process.env.FAKE_TIRION_LOG) appendFileSync(process.env.FAKE_TIRION_LOG, `${JSON.stringify(args)}\n`);
+const model = args[args.indexOf("--build-base-model") + 1];
+if ((process.env.FAKE_TIRION_BAD_MODELS ?? "").split(",").includes(model)) {
+  console.error("provider request failed: OpenRouter 404 Not Found");
+  process.exit(1);
+}
 const dir = args[args.indexOf("-C") + 1];
 if (process.env.FAKE_TIRION_EXIT) {
   console.error("provider unavailable");

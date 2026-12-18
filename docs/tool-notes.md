@@ -23,6 +23,9 @@ Checked on Windows on 2026-12-17: Tirion 0.5.0.983, SonarQube CLI 1.14.0.
 - 2026-12-18: `openrouter/qwen/qwen3-coder:free` returns 404 (no longer free). `nvidia/nemotron-3-ultra-550b-a55b:free`
   fixed a one-line bug in 49 s with these flags.
 
+- 2026-12-18: fallback tested for real: a dead model (`qwen/qwen3-coder:free`, 404) then Nemotron; repaired the bug
+  in 154 s in total.
+
 ## Vortex inside Tirion
 
 Off by default. For headless runs: `tirion vortex setup` (token on stdin), then
