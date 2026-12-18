@@ -18,6 +18,11 @@ Checked on Windows on 2026-12-17: Tirion 0.5.0.983, SonarQube CLI 1.14.0.
 - With no provider configured: exit 1, and `result-json` has `outcome.status: "failed"`.
 - Guides: `tirion help headless`, `tirion help vortex`.
 
+- Model per run: `--build-base-model <MODEL>`. Run Tirion from a normal terminal, not from inside the Claude
+  desktop app: the app redirects `%LOCALAPPDATA%`, and Tirion then fails on its workspace storage path.
+- 2026-12-18: `openrouter/qwen/qwen3-coder:free` returns 404 (no longer free). `nvidia/nemotron-3-ultra-550b-a55b:free`
+  fixed a one-line bug in 49 s with these flags.
+
 ## Vortex inside Tirion
 
 Off by default. For headless runs: `tirion vortex setup` (token on stdin), then

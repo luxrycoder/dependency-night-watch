@@ -3,9 +3,13 @@ import { defineTool, type JsonObject } from "@future-agi/omega-core";
 import { FakePrRegistry } from "./pr-registry.ts";
 import { latestTarget, nextPackage, recordKey, remediateNext, stubUpdate, wantedTarget, type PackageRecord } from "./remediate.ts";
 import { scoutPackages, type OutdatedPackage } from "./scout.ts";
+import { repairWithTirion } from "./tirion.ts";
 import { updateInWorktree } from "./worktree.ts";
 
-/** NIGHT_WATCH_MODE=real updates packages for real in git worktrees; the default is the stub. */
+/**
+ * NIGHT_WATCH_MODE=real updates packages for real in git worktrees; the default is the stub.
+ * In real mode Tirion repairs failing tests unless NIGHT_WATCH_REPAIR=off.
+ */
 const real = () => process.env.NIGHT_WATCH_MODE === "real";
 
 /** Test hooks: record executions and SIGKILL the process at a chosen point. */
@@ -63,7 +67,9 @@ export const remediation = defineTool({
         append(process.env.NIGHT_WATCH_PACKAGE_TRACE, pkg.name);
         killIf("NIGHT_WATCH_KILL_PACKAGE", pkg.name);
       },
-      real() ? (pkg, target) => updateInWorktree(targetRepo, pkg.name, target) : stubUpdate,
+      real() ? (pkg, target) => updateInWorktree(targetRepo, pkg.name, target, {
+            repair: process.env.NIGHT_WATCH_REPAIR === "off" ? undefined : repairWithTirion,
+          }) : stubUpdate,
       real() ? latestTarget : wantedTarget,
     );
     const pending = nextPackage(packages, records, real() ? latestTarget : wantedTarget) ? 1 : 0;

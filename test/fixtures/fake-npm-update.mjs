@@ -1,5 +1,5 @@
 // Stands in for npm: `install name@version` rewrites package.json, `test` exits FAKE_TEST_EXIT.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const [command, spec] = process.argv.slice(2);
 if (command === "install") {
@@ -10,6 +10,7 @@ if (command === "install") {
   writeFileSync("package-lock.json", `{"fake":"${spec}"}\n`);
 } else if (command === "test") {
   console.error("fake test output");
+  if (process.env.FAKE_NEED_FIX && !existsSync("fixed.txt")) process.exit(1);
   process.exit(Number(process.env.FAKE_TEST_EXIT ?? 0));
 } else {
   process.exit(9);

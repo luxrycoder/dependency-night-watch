@@ -7,7 +7,12 @@ each package to its `latest` version for real: in a throwaway git worktree, on i
 `night-watch/<name>-<version>`, it runs `npm install <name>@<version> --ignore-scripts`, runs
 `npm test`, and commits `package.json` and the lockfile. If the tests fail, the branch and
 worktree are removed and the attempt counts as failed. Your own checkout is never touched.
-The target must be a git repo with a `test` script. No AI is involved yet.
+The target must be a git repo with a `test` script.
+
+If the tests fail after the update, **Tirion** (headless, `--access workspace`, `fail-on-ask`, sandbox required)
+gets the test output and up to two tries to fix the project's code. The tests are re-run by Night Watch,
+not trusted to Tirion; the repair is committed only if they pass. Set `NIGHT_WATCH_REPAIR=off` to skip
+it, and `NIGHT_WATCH_TIRION_MODEL=<model>` to pick the model for the run (otherwise Tirion's saved default).
 
 Needs Node 24+.
 

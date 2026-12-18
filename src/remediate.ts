@@ -7,6 +7,8 @@ export type PackageRecord = {
   attempts: number;
   /** Branch holding the update commit (real mode). */
   branch?: string;
+  /** True when Tirion had to change code to make the tests pass. */
+  repaired?: boolean;
   prUrl?: string;
   error?: string;
 };
@@ -30,7 +32,7 @@ export function nextPackage(
   return packages.find((p) => !finished.has(recordKey(p.name, target(p))));
 }
 
-export type UpdateFn = (pkg: OutdatedPackage, target: string, attempt: number) => Promise<{ branch?: string } | void>;
+export type UpdateFn = (pkg: OutdatedPackage, target: string, attempt: number) => Promise<{ branch?: string; repaired?: boolean } | void>;
 
 /**
  * STUB: pretends to apply the version bump. NIGHT_WATCH_FAIL="name" makes that package
@@ -65,7 +67,7 @@ export async function remediateNext(
   let record: PackageRecord;
   try {
     const result = await update(pkg, target, attempts);
-    record = { ...base, status: "done", ...(result?.branch ? { branch: result.branch } : {}) };
+    record = { ...base, status: "done", ...(result?.branch ? { branch: result.branch } : {}), ...(result?.repaired ? { repaired: true } : {}) };
   } catch (error) {
     const status = attempts >= maxAttempts ? "skipped" : "failed";
     record = { ...base, status, error: (error as Error).message };
