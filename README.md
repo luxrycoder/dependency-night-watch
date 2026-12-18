@@ -1,8 +1,13 @@
 # Dependency Night Watch
 
 Omega workflow: Scout → Remediation → Verifier. **Scout** is real: it runs `npm outdated --json --long` in the target repo.
-**Remediation** and **Verifier** are stubs: they change no code, and PRs are only
-entries in a local file (`.night-watch/prs.json`).
+**Verifier** is a stub: PRs are only entries in a local file (`.night-watch/prs.json`).
+**Remediation** is a stub by default (changes no code). With `NIGHT_WATCH_MODE=real` it updates
+each package to its `latest` version for real: in a throwaway git worktree, on its own branch
+`night-watch/<name>-<version>`, it runs `npm install <name>@<version> --ignore-scripts`, runs
+`npm test`, and commits `package.json` and the lockfile. If the tests fail, the branch and
+worktree are removed and the attempt counts as failed. Your own checkout is never touched.
+The target must be a git repo with a `test` script. No AI is involved yet.
 
 Needs Node 24+.
 

@@ -19,7 +19,7 @@ export type NpmOutdated = (cwd: string) => Promise<ExecResult>;
  * On Windows `npm` is a .cmd file, which cannot be started without a shell.
  * Run npm's JavaScript entry point with Node instead.
  */
-function npmCommand(): [string, string[]] {
+export function npmCommand(): [string, string[]] {
   const override = process.env.NIGHT_WATCH_NPM_CLI; // used by tests
   if (override) return [process.execPath, [override]];
   if (process.platform !== "win32") return ["npm", []];

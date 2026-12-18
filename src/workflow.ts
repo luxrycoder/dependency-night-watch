@@ -14,6 +14,7 @@ export const nightWatch = defineWorkflow({
         packages: "{{nodes.scout.content.packages}}",
         records: "{{nodes.remediation.content.records}}", // null on the first pass
         maxAttempts: "{{input.maxAttempts}}",
+        targetRepo: "{{input.targetRepo}}",
       },
     }),
     toolStep("verifier", verifier),

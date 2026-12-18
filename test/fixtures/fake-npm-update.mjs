@@ -1,0 +1,16 @@
+// Stands in for npm: `install name@version` rewrites package.json, `test` exits FAKE_TEST_EXIT.
+import { readFileSync, writeFileSync } from "node:fs";
+
+const [command, spec] = process.argv.slice(2);
+if (command === "install") {
+  const at = spec.lastIndexOf("@");
+  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+  manifest.dependencies[spec.slice(0, at)] = `^${spec.slice(at + 1)}`;
+  writeFileSync("package.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync("package-lock.json", `{"fake":"${spec}"}\n`);
+} else if (command === "test") {
+  console.error("fake test output");
+  process.exit(Number(process.env.FAKE_TEST_EXIT ?? 0));
+} else {
+  process.exit(9);
+}

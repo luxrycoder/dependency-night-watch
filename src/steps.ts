@@ -1,8 +1,12 @@
 import { appendFileSync } from "node:fs";
 import { defineTool, type JsonObject } from "@future-agi/omega-core";
 import { FakePrRegistry } from "./pr-registry.ts";
-import { nextPackage, recordKey, remediateNext, type PackageRecord } from "./remediate.ts";
+import { latestTarget, nextPackage, recordKey, remediateNext, stubUpdate, wantedTarget, type PackageRecord } from "./remediate.ts";
 import { scoutPackages, type OutdatedPackage } from "./scout.ts";
+import { updateInWorktree } from "./worktree.ts";
+
+/** NIGHT_WATCH_MODE=real updates packages for real in git worktrees; the default is the stub. */
+const real = () => process.env.NIGHT_WATCH_MODE === "real";
 
 /** Test hooks: record executions and SIGKILL the process at a chosen point. */
 function append(log: string | undefined, line: string): void {
@@ -50,7 +54,8 @@ export const remediation = defineTool({
   execute: async (input: JsonObject): Promise<JsonObject> => {
     trace("remediation");
     const packages = input.packages as unknown as OutdatedPackage[];
-    const records = remediateNext(
+    const targetRepo = String(input.targetRepo ?? ".");
+    const records = await remediateNext(
       packages,
       (input.records ?? []) as unknown as PackageRecord[],
       Number(input.maxAttempts),
@@ -58,8 +63,10 @@ export const remediation = defineTool({
         append(process.env.NIGHT_WATCH_PACKAGE_TRACE, pkg.name);
         killIf("NIGHT_WATCH_KILL_PACKAGE", pkg.name);
       },
+      real() ? (pkg, target) => updateInWorktree(targetRepo, pkg.name, target) : stubUpdate,
+      real() ? latestTarget : wantedTarget,
     );
-    const pending = nextPackage(packages, records) ? 1 : 0;
+    const pending = nextPackage(packages, records, real() ? latestTarget : wantedTarget) ? 1 : 0;
     return { packages, records, pending } as unknown as JsonObject;
   },
 });
