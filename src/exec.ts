@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
+import { join } from "node:path";
 
 export type ExecResult = { code: number | string | null; stdout: string; stderr: string };
 
 /** Kills a process and everything it started. */
 function killTree(pid: number): void {
   if (process.platform === "win32") {
-    execFile("taskkill", ["/pid", String(pid), "/t", "/f"], () => {});
+    execFile(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/pid", String(pid), "/t", "/f"], () => {});
   } else {
     try {
       process.kill(-pid, "SIGKILL"); // the process group
