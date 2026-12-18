@@ -70,7 +70,7 @@ test("scoped package names make a valid branch", async () => {
 
 test("a project without a test script is refused", async () => {
   const repo = makeRepo({ dependencies: { left: "^1.0.0" } });
-  await assert.rejects(updateInWorktree(repo, "left", "2.0.0"), /no test script/);
+  await assert.rejects(updateInWorktree(repo, "left", "2.0.0"), /no "test" script/);
   assert.equal(branches(repo), "");
 });
 

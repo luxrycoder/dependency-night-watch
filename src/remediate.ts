@@ -12,6 +12,8 @@ export type PackageRecord = {
   /** Set by the Verifier: the branch re-passed its tests on a clean checkout. */
   verified?: boolean;
   prUrl?: string;
+  /** ready: CI (and Sonar, if configured) passed. draft: left as a draft, `error` says why. */
+  prStatus?: "ready" | "draft" | "closed";
   error?: string;
 };
 

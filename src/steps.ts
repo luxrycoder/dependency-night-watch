@@ -4,6 +4,7 @@ import { FakePrRegistry } from "./pr-registry.ts";
 import { latestTarget, nextPackage, recordKey, remediateNext, stubUpdate, wantedTarget, type PackageRecord } from "./remediate.ts";
 import { scoutPackages, type OutdatedPackage } from "./scout.ts";
 import { repairWithTirion } from "./tirion.ts";
+import { publish } from "./publish.ts";
 import { verifyBranch } from "./verify.ts";
 import { updateInWorktree } from "./worktree.ts";
 
@@ -92,7 +93,7 @@ export const verifier = defineTool({
     const result = input.content as unknown as { records: PackageRecord[]; pending: number; targetRepo: string };
     if (result.pending !== 0) throw new Error("Remediation hit its pass limit with packages left over");
     if (real()) {
-      // Real mode: re-test every update branch on a clean checkout. PRs come in a later step.
+      // Real mode: re-test every update branch on a clean checkout, then (opt-in) open draft PRs.
       const records: PackageRecord[] = [];
       for (const record of result.records) {
         if (record.status !== "done" || !record.branch) {
@@ -100,7 +101,10 @@ export const verifier = defineTool({
           continue;
         }
         const verdict = await verifyBranch(result.targetRepo, record.branch);
-        records.push(verdict.ok ? { ...record, verified: true } : { ...record, verified: false, error: verdict.detail });
+        const verified = verdict.ok ? { ...record, verified: true } : { ...record, verified: false, error: verdict.detail };
+        // Touching GitHub is opt-in: NIGHT_WATCH_OPEN_PRS=1.
+        const current = packagesFrom(input).find((p) => p.name === record.name)?.current ?? "";
+        records.push(verdict.ok && process.env.NIGHT_WATCH_OPEN_PRS === "1" ? await publish(result.targetRepo, verified, current) : verified);
       }
       return { implemented: false, packages: packagesFrom(input), records } as unknown as JsonObject;
     }

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { runTool } from "./exec.ts";
+import { runChecks } from "./checks.ts";
 import { npmCommand } from "./scout.ts";
 import { assertOk, git, projectDir, removeCheckout, repoPrefix, worktreeDir } from "./worktree.ts";
 
@@ -25,8 +26,8 @@ export async function verifyBranch(repo: string, branch: string): Promise<Verdic
     const flags = ["--ignore-scripts", "--no-audit", "--no-fund"];
     const installed = await runTool(npm, [...prefix, install, ...flags], { cwd: dir, timeoutMs: TEN_MINUTES });
     if (installed.code !== 0) return { ok: false, detail: `npm ${install} failed: ${tail(installed.stderr || installed.stdout)}` };
-    const tests = await runTool(npm, [...prefix, "test"], { cwd: dir, timeoutMs: TEN_MINUTES });
-    return tests.code === 0 ? { ok: true, detail: "tests passed on a clean checkout" } : { ok: false, detail: `npm test failed: ${tail(`${tests.stdout}\n${tests.stderr}`)}` };
+    const tests = await runChecks(dir);
+    return tests.code === 0 ? { ok: true, detail: "tests passed on a clean checkout" } : { ok: false, detail: `${tests.label} failed: ${tail(`${tests.stdout}\n${tests.stderr}`)}` };
   } catch (error) {
     return { ok: false, detail: (error as Error).message };
   } finally {

@@ -14,7 +14,7 @@ It is an [Omega](https://www.npmjs.com/package/@future-agi/omega-core) workflow 
 |---|---|
 | **Scout** | Lists outdated packages with `npm outdated --json --long`. |
 | **Remediation** | Takes one package per pass. In a throwaway git worktree, on branch `night-watch/<name>-<version>`, it installs the latest version with `--ignore-scripts`, runs `npm test` and commits `package.json` and the lockfile. A failing update is removed. |
-| **Verifier** | Re-tests each branch on a clean checkout with a fresh `npm ci`, and marks it `verified`. |
+| **Verifier** | Re-tests each branch on a clean checkout with a fresh `npm ci`, and marks it `verified`. Can then open a pull request. |
 
 Your own checkout is never touched. An existing `night-watch/` branch is replaced only if it holds at most Night Watch's own commit; otherwise the update is refused and the branch is left alone.
 
@@ -24,13 +24,16 @@ Your own checkout is never touched. An existing `night-watch/` branch is replace
 
 ## Status
 
-- **Working:** scouting, updating in worktrees, repair and verification (real mode).
-- **Not yet:** opening pull requests. In the default stub mode, no code changes and "PRs" are entries in `.night-watch/prs.json`.
-- **Not yet connected:** a SonarQube quality-gate check is written in [`src/verify.ts`](src/verify.ts), ready for when PRs exist.
+- **Working:** scouting, updating in worktrees, repair, verification and draft pull requests (real mode). The pull request flow is tested against a stand-in for `gh`, not yet against GitHub.
+- In the default stub mode, no code changes and "PRs" are entries in `.night-watch/prs.json`.
+
+### Pull requests
+
+Off by default. With `NIGHT_WATCH_OPEN_PRS=1` (`gh` signed in, `origin` pushable) each verified branch is pushed and opened as a **draft** pull request, or the existing one is found, so a restart never opens a second. It is marked **ready** only if every CI check of the target repository passes and, when `NIGHT_WATCH_SONAR_PROJECT` is set, so does the SonarQube quality gate. Otherwise it stays a draft and the record says why. Nothing is ever merged. A pull request whose code was changed by the repair says so.
 
 ## Run it
 
-Needs Node 24+. The target must be a git repository, or a folder inside one, with a committed `package.json` that has a `test` script, and its dependencies installed.
+Needs Node 24+. The target must be a git repository, or a folder inside one, with a committed `package.json` that has the check scripts (by default `test`), and its dependencies installed.
 
 ```bash
 npm install
@@ -44,8 +47,12 @@ Leave out `NIGHT_WATCH_MODE` for a dry, stubbed run. The job id defaults to toda
 | `TARGET_REPO` | current directory | Project to scan. Saved with the job. |
 | `NIGHT_WATCH_MODE` | stub | `real` changes code. |
 | `NIGHT_WATCH_MAX_ATTEMPTS` | `2` | Tries per package before it is skipped. |
+| `NIGHT_WATCH_CHECKS` | `test` | npm scripts that must pass, in order, e.g. `lint,test:unit`. |
 | `NIGHT_WATCH_REPAIR` | on | `off` skips Tirion. |
 | `NIGHT_WATCH_TIRION_MODELS` | three free OpenRouter models | Models to try, in order. A failing one is skipped for 30 minutes. |
+| `NIGHT_WATCH_OPEN_PRS` | off | `1` pushes branches and opens draft pull requests. |
+| `NIGHT_WATCH_SONAR_PROJECT` | none | Sonar project key whose quality gate the pull request must pass. |
+| `NIGHT_WATCH_CI_TIMEOUT_MS` | 60 minutes | How long to wait for CI. |
 
 ## Tests
 

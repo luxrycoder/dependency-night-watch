@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { runTool, type ExecResult } from "./exec.ts";
+import { missingChecks, runChecks } from "./checks.ts";
 import { npmCommand } from "./scout.ts";
 import type { RepairRequest } from "./tirion.ts";
 
@@ -139,8 +140,9 @@ export async function updateInWorktree(
     assertOk(`npm install ${name}@${target}`, install);
 
     const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { scripts?: Record<string, string> };
-    if (!manifest.scripts?.test) throw new Error("the project has no test script, so the update cannot be verified");
-    const runTests = () => runTool(npm, [...prefix, "test"], { cwd: dir, timeoutMs: TEN_MINUTES });
+    const missing = missingChecks(manifest.scripts);
+    if (missing.length) throw new Error(`the project has no ${missing.map((m) => `"${m}"`).join(", ")} script, so the update cannot be verified`);
+    const runTests = () => runChecks(dir);
     let tests = await runTests();
     for (let round = 1; tests.code !== 0 && repair && round <= rounds; round++) {
       const failure = `${tests.stdout}\n${tests.stderr}`.trim().slice(-3000);
@@ -150,7 +152,7 @@ export async function updateInWorktree(
       repaired = true;
       tests = await runTests();
     }
-    assertOk("npm test", tests);
+    assertOk(tests.label, tests);
 
     if (repaired) {
       assertOk("git add", await git(dir, ["add", "-A"]));
