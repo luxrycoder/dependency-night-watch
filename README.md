@@ -1,0 +1,32 @@
+# Dependency Night Watch
+
+Omega workflow: Scout → Remediation → Verifier. **Scout** is real: it runs `npm outdated --json --long` in the target repo.
+**Remediation** and **Verifier** are stubs: they change no code, and PRs are only
+entries in a local file (`.night-watch/prs.json`).
+
+Needs Node 24+.
+
+    npm install
+    npm start -- <job-id>   # job id defaults to today's UTC date
+    npm test                # SIGKILLs real processes and checks the resume
+    npm run typecheck
+
+Set `TARGET_REPO` to the repo to scan (default: the current directory). It needs its
+dependencies installed, otherwise `current` is empty. The target and the scan result are
+saved with the job, so a new scan needs a new job id.
+
+Running the same job id again resumes it. State is kept in `.night-watch/`.
+
+## Crash safety: what it does and does not cover
+
+- A finished step is not run again.
+- A step killed halfway **runs again from the start**. Real implementations must be
+  safe to repeat: reset the working tree before updating, and look for an existing
+  branch or PR before opening one.
+- Remediation makes one attempt at one package per loop pass, checkpointed after each.
+  Failed packages are retried up to `NIGHT_WATCH_MAX_ATTEMPTS` (default 2, fixed when
+  the job starts), then skipped.
+- An attempt that kills the process is not counted, so a package that always crashes it
+  would be retried on every restart.
+- At most 1000 attempts per job.
+- Run one process per job at a time; there is no lock.

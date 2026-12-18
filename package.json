@@ -1,0 +1,29 @@
+{
+  "name": "dependency-night-watch",
+  "version": "1.0.0",
+  "description": "Overnight crew that finds, fixes and verifies outdated npm dependencies, as a crash-safe Omega workflow",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "start": "node src/run.ts",
+    "typecheck": "tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@future-agi/omega-core": "^1.4.2"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "private": true,
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luxrycoder/dependency-night-watch.git"
+  }
+}
