@@ -1,13 +1,18 @@
 # Dependency Night Watch
 
 Omega workflow: Scout → Remediation → Verifier. **Scout** is real: it runs `npm outdated --json --long` in the target repo.
-**Verifier** is a stub: PRs are only entries in a local file (`.night-watch/prs.json`).
+**Verifier**: in stub mode PRs are only entries in a local file (`.night-watch/prs.json`). In real mode it re-tests every
+update branch on a clean checkout (fresh `npm ci`, then `npm test`) and marks the record `verified`; PRs come later.
 **Remediation** is a stub by default (changes no code). With `NIGHT_WATCH_MODE=real` it updates
 each package to its `latest` version for real: in a throwaway git worktree, on its own branch
 `night-watch/<name>-<version>`, it runs `npm install <name>@<version> --ignore-scripts`, runs
 `npm test`, and commits `package.json` and the lockfile. If the tests fail, the branch and
 worktree are removed and the attempt counts as failed. Your own checkout is never touched.
 The target must be a git repo with a `test` script.
+
+`src/verify.ts` also reads SonarQube's quality gate through `sonar quality-gate status` (`pass`, `fail` or `unknown`;
+only a definite pass counts). It needs a pull request or branch that Sonar has analysed, so it is connected to the
+Verifier when PRs are opened.
 
 If the tests fail after the update, **Tirion** (headless, `--access workspace`, `fail-on-ask`, sandbox required)
 gets the test output and up to two tries to fix the project's code. The tests are re-run by Night Watch,

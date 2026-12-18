@@ -10,14 +10,14 @@ const IDENTITY = ["-c", "user.name=Dependency Night Watch", "-c", "user.email=ni
 const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json"];
 const TEN_MINUTES = 10 * 60_000;
 
-const safe = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, "-").replace(/^-+/, "");
+export const safe = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, "-").replace(/^-+/, "");
 const tail = (text: string) => text.trim().slice(-800);
 
 export const branchName = (name: string, version: string) => `night-watch/${safe(name)}-${safe(version)}`;
 
-function worktreeDir(repo: string, name: string, version: string): string {
+export function worktreeDir(repo: string, ...parts: string[]): string {
   const id = createHash("sha1").update(resolve(repo)).digest("hex").slice(0, 8);
-  return join(tmpdir(), "night-watch", `${safe(basename(repo))}-${id}-${safe(name)}-${safe(version)}`);
+  return join(tmpdir(), "night-watch", [`${safe(basename(repo))}-${id}`, ...parts.map(safe)].join("-"));
 }
 
 /** The version the manifest asks for before the update (a range, shown to Tirion for context). */
@@ -30,16 +30,16 @@ function installedVersion(dir: string, name: string): string {
   }
 }
 
-const git = (cwd: string, args: string[]) => runTool("git", args, { cwd });
+export const git = (cwd: string, args: string[]) => runTool("git", args, { cwd });
 
-function assertOk(label: string, result: ExecResult): void {
+export function assertOk(label: string, result: ExecResult): void {
   if (result.code !== 0) {
     throw new Error(`${label} failed (exit ${result.code}): ${tail(result.stderr || result.stdout)}`);
   }
 }
 
 /** Removes the checkout (not the branch). Safe to call when nothing exists. */
-async function removeCheckout(repo: string, dir: string): Promise<void> {
+export async function removeCheckout(repo: string, dir: string): Promise<void> {
   await git(repo, ["worktree", "remove", "--force", dir]);
   rmSync(dir, { recursive: true, force: true });
   await git(repo, ["worktree", "prune"]);

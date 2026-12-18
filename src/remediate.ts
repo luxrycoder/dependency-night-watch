@@ -9,6 +9,8 @@ export type PackageRecord = {
   branch?: string;
   /** True when Tirion had to change code to make the tests pass. */
   repaired?: boolean;
+  /** Set by the Verifier: the branch re-passed its tests on a clean checkout. */
+  verified?: boolean;
   prUrl?: string;
   error?: string;
 };

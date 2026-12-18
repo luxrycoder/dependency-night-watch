@@ -34,6 +34,8 @@ continue without it, so check the status before relying on it.
 `sonar analyze agentic [--file|--staged|--base] [--format json]`
 `sonar quality-gate status [--branch|--pull-request] [--format json]`
 
+- `quality-gate status -p <project> --format json` works with this account and returns `{qualityGate:{status,project,branch,conditions}}`; `conditions` lists only failing ones unless `--all`.
+- `analyze agentic` (Vortex) answers `forbidden: Vortex analysis is not available on this connection` on 2026-12-18. Not used.
 - Not signed in: exit 1.
 - **Not yet verified here:** exit 0 (clean) and 51 (issues). Those come from Sonar's docs and
   need a signed-in account.

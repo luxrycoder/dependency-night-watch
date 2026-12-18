@@ -4,6 +4,7 @@ import { FakePrRegistry } from "./pr-registry.ts";
 import { latestTarget, nextPackage, recordKey, remediateNext, stubUpdate, wantedTarget, type PackageRecord } from "./remediate.ts";
 import { scoutPackages, type OutdatedPackage } from "./scout.ts";
 import { repairWithTirion } from "./tirion.ts";
+import { verifyBranch } from "./verify.ts";
 import { updateInWorktree } from "./worktree.ts";
 
 /**
@@ -73,11 +74,14 @@ export const remediation = defineTool({
       real() ? latestTarget : wantedTarget,
     );
     const pending = nextPackage(packages, records, real() ? latestTarget : wantedTarget) ? 1 : 0;
-    return { packages, records, pending } as unknown as JsonObject;
+    return { packages, records, pending, targetRepo } as unknown as JsonObject;
   },
 });
 
-/** STUB verification. Opens at most one (fake) PR per name@targetVersion. */
+/**
+ * Stub mode: opens at most one (fake) PR per name@targetVersion.
+ * Real mode: re-tests each update branch on a clean checkout and marks it `verified`.
+ */
 export const verifier = defineTool({
   name: "verifier",
   description: "Open a PR for each updated package.",
@@ -85,8 +89,21 @@ export const verifier = defineTool({
   annotations: { readOnly: false, idempotent: true },
   execute: async (input: JsonObject): Promise<JsonObject> => {
     trace("verifier");
-    const result = input.content as unknown as { records: PackageRecord[]; pending: number };
+    const result = input.content as unknown as { records: PackageRecord[]; pending: number; targetRepo: string };
     if (result.pending !== 0) throw new Error("Remediation hit its pass limit with packages left over");
+    if (real()) {
+      // Real mode: re-test every update branch on a clean checkout. PRs come in a later step.
+      const records: PackageRecord[] = [];
+      for (const record of result.records) {
+        if (record.status !== "done" || !record.branch) {
+          records.push(record);
+          continue;
+        }
+        const verdict = await verifyBranch(result.targetRepo, record.branch);
+        records.push(verdict.ok ? { ...record, verified: true } : { ...record, verified: false, error: verdict.detail });
+      }
+      return { implemented: false, packages: packagesFrom(input), records } as unknown as JsonObject;
+    }
     const registry = new FakePrRegistry(process.env.NIGHT_WATCH_PR_REGISTRY ?? ".night-watch/prs.json");
     const records = result.records.map((record) => {
       if (record.status !== "done") return record;

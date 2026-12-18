@@ -8,6 +8,8 @@ if (command === "install") {
   manifest.dependencies[spec.slice(0, at)] = `^${spec.slice(at + 1)}`;
   writeFileSync("package.json", `${JSON.stringify(manifest, null, 2)}\n`);
   writeFileSync("package-lock.json", `{"fake":"${spec}"}\n`);
+} else if (command === "ci") {
+  // nothing to install in a fake project
 } else if (command === "test") {
   console.error("fake test output");
   if (process.env.FAKE_NEED_FIX && !existsSync("fixed.txt")) process.exit(1);
