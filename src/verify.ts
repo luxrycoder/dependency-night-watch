@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { runTool } from "./exec.ts";
 import { npmCommand } from "./scout.ts";
-import { assertOk, git, removeCheckout, worktreeDir } from "./worktree.ts";
+import { assertOk, git, projectDir, removeCheckout, repoPrefix, worktreeDir } from "./worktree.ts";
 
 const TEN_MINUTES = 10 * 60_000;
 const tail = (text: string) => text.trim().slice(-800);
@@ -14,11 +14,12 @@ export type Verdict = { ok: boolean; detail: string };
  * a fresh install from the lockfile, and the tests. Does not trust the earlier run.
  */
 export async function verifyBranch(repo: string, branch: string): Promise<Verdict> {
-  const dir = worktreeDir(repo, "verify", branch);
-  await removeCheckout(repo, dir);
-  mkdirSync(join(dir, ".."), { recursive: true });
+  const checkout = worktreeDir(repo, "verify", branch);
+  await removeCheckout(repo, checkout);
+  mkdirSync(join(checkout, ".."), { recursive: true });
   try {
-    assertOk("git worktree add", await git(repo, ["worktree", "add", "--detach", dir, branch]));
+    assertOk("git worktree add", await git(repo, ["worktree", "add", "--detach", checkout, branch]));
+    const dir = projectDir(checkout, await repoPrefix(repo));
     const [npm, prefix] = npmCommand();
     const install = existsSync(join(dir, "package-lock.json")) ? "ci" : "install";
     const flags = ["--ignore-scripts", "--no-audit", "--no-fund"];
@@ -29,7 +30,7 @@ export async function verifyBranch(repo: string, branch: string): Promise<Verdic
   } catch (error) {
     return { ok: false, detail: (error as Error).message };
   } finally {
-    await removeCheckout(repo, dir);
+    await removeCheckout(repo, checkout);
   }
 }
 

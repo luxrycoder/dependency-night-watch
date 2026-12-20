@@ -16,11 +16,11 @@ It is an [Omega](https://www.npmjs.com/package/@future-agi/omega-core) workflow 
 | **Remediation** | Takes one package per pass. In a throwaway git worktree, on branch `night-watch/<name>-<version>`, it installs the latest version with `--ignore-scripts`, runs `npm test` and commits `package.json` and the lockfile. A failing update is removed. |
 | **Verifier** | Re-tests each branch on a clean checkout with a fresh `npm ci`, and marks it `verified`. |
 
-Your own checkout is never touched.
+Your own checkout is never touched. An existing `night-watch/` branch is replaced only if it holds at most Night Watch's own commit; otherwise the update is refused and the branch is left alone.
 
 ### When tests fail
 
-[Tirion](src/tirion.ts), a headless coding agent running sandboxed, gets the test output and up to two tries to fix the code. Night Watch re-runs the tests itself, and commits the repair only if they pass.
+[Tirion](src/tirion.ts), a headless coding agent running sandboxed, gets the test output and up to two tries to fix the code. Night Watch re-runs the tests itself, and commits the repair only if they pass. A repair that changes `package.json`, a lockfile, a test file or test runner settings (matched by common names) is rejected.
 
 ## Status
 
@@ -30,7 +30,7 @@ Your own checkout is never touched.
 
 ## Run it
 
-Needs Node 24+. The target must be a git repository with a `test` script and its dependencies installed.
+Needs Node 24+. The target must be a git repository, or a folder inside one, with a committed `package.json` that has a `test` script, and its dependencies installed.
 
 ```bash
 npm install
