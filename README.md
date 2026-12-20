@@ -8,7 +8,9 @@ each package to its `latest` version for real: in a throwaway git worktree, on i
 `night-watch/<name>-<version>`, it runs `npm install <name>@<version> --ignore-scripts`, runs
 `npm test`, and commits `package.json` and the lockfile. If the tests fail, the branch and
 worktree are removed and the attempt counts as failed. Your own checkout is never touched.
-The target must be a git repo with a `test` script.
+The target must be a git repo, or a folder inside one, with a committed `package.json` that has a `test` script.
+An existing `night-watch/` branch is replaced only if it holds at most Night Watch's own commit; otherwise the
+update is refused and the branch is left alone.
 
 `src/verify.ts` also reads SonarQube's quality gate through `sonar quality-gate status` (`pass`, `fail` or `unknown`;
 only a definite pass counts). It needs a pull request or branch that Sonar has analysed, so it is connected to the
@@ -16,7 +18,8 @@ Verifier when PRs are opened.
 
 If the tests fail after the update, **Tirion** (headless, `--access workspace`, `fail-on-ask`, sandbox required)
 gets the test output and up to two tries to fix the project's code. The tests are re-run by Night Watch,
-not trusted to Tirion; the repair is committed only if they pass. Set `NIGHT_WATCH_REPAIR=off` to skip
+not trusted to Tirion; the repair is committed only if they pass. A repair that changes `package.json`, a lockfile,
+a test file or test runner settings (matched by common names) is rejected. Set `NIGHT_WATCH_REPAIR=off` to skip
 it, and `NIGHT_WATCH_TIRION_MODELS=a,b,c` to choose the models, in order (`default` = Tirion's saved model). The default
 list is three free OpenRouter models. If one is removed or rate-limited, the next is tried and the bad one is
 skipped for 30 minutes; if all fail, that attempt counts as failed and the run carries on.

@@ -12,7 +12,7 @@ export function repairPrompt({ name, from, to, failure }: RepairRequest): string
   return [
     `This project's dependency "${name}" was just updated${from ? ` from ${from}` : ""} to ${to}, and the project's tests now fail.`,
     "Fix the project's own source code so that it works with the new version and the tests pass.",
-    "Rules: do not change the version of any dependency. Do not delete, skip or weaken tests or loosen their assertions.",
+    "Rules: do not edit package.json or any lockfile. Do not add, change or delete test files or test runner settings. A repair that does is rejected.",
     "Do not touch files outside this folder. You cannot run the tests yourself; they are re-run after you finish.",
     "",
     "Test output (end of it):",
