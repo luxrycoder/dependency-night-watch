@@ -8,6 +8,18 @@ import type { PackageRecord } from "./remediate.ts";
  * Both are meant to be shared, so local paths are removed from everything written.
  */
 
+/** A job id names files, so it may not contain anything that could leave the folder. */
+export function safeJobId(jobId: string): string {
+  const name = basename(jobId);
+  if (name !== jobId || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
+    throw new Error(`Invalid job id "${jobId}": use letters, digits, ".", "_" and "-"`);
+  }
+  return name;
+}
+
+/** ISO timestamps in order. */
+const byTime = (a: string, b: string) => a.localeCompare(b);
+
 /** Removes this machine's folders (and so the user's name) and keeps one short line. */
 export function scrub(text: string): string {
   let out = text.replace(/\u001b\[[0-9;]*m/g, "");
@@ -74,8 +86,8 @@ export function morningReport({ jobId, targetRepo, run, events = [] }: { jobId: 
   const records = recordsOf(run);
   const count = (result: string) => records.filter((r) => resultOf(r) === result).length;
   const summary = RESULTS.filter((result) => count(result)).map((result) => `${count(result)} ${result.toLowerCase()}`);
-  const starts = [events[0]?.time, ...run.steps.map((s) => s.startedAt)].filter((t): t is string => !!t).sort();
-  const ends = [events.at(-1)?.time, ...run.steps.map((s) => s.endedAt)].filter((t): t is string => !!t).sort();
+  const starts = [events[0]?.time, ...run.steps.map((s) => s.startedAt)].filter((t): t is string => !!t).sort(byTime);
+  const ends = [events.at(-1)?.time, ...run.steps.map((s) => s.endedAt)].filter((t): t is string => !!t).sort(byTime);
   const resumes = events.filter((e) => e.type === "resume").length;
 
   const lines = [
@@ -112,7 +124,7 @@ export function morningReport({ jobId, targetRepo, run, events = [] }: { jobId: 
 
 export function writeReport(dir: string, args: Parameters<typeof morningReport>[0]): string {
   mkdirSync(dir, { recursive: true });
-  const path = join(dir, `${args.jobId}.md`);
+  const path = join(dir, `${safeJobId(args.jobId)}.md`);
   writeFileSync(path, morningReport(args));
   return path;
 }

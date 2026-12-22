@@ -5,7 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { logEvent, morningReport, readEvents, scrub } from "../src/report.ts";
+import { logEvent, morningReport, readEvents, safeJobId, scrub } from "../src/report.ts";
 
 const run = (records: object[], status = "succeeded") => ({
   status,
@@ -71,4 +71,9 @@ test("a killed and resumed job writes a report that says so", () => {
   const types = readEvents(join(dir, "runs", "job-1.jsonl")).map((e) => e.type);
   assert.equal(types[0], "start");
   assert.ok(types.includes("package") && types.includes("resume") && types.at(-1) === "finish", types.join());
+});
+
+test("a job id cannot point outside the runs folder", () => {
+  assert.equal(safeJobId("night-1.b_2"), "night-1.b_2");
+  for (const bad of ["../x", "a/b", "a\\b", "..", ".hidden", ""]) assert.throws(() => safeJobId(bad), /Invalid job id/, bad);
 });

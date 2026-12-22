@@ -7,12 +7,12 @@ import {
   workflowRunStoreToolJournal,
   type AgentWorkflowRunInput,
 } from "@future-agi/omega-core";
-import { logEvent, readEvents, writeReport, type ReportRun } from "./report.ts";
+import { logEvent, readEvents, safeJobId, writeReport, type ReportRun } from "./report.ts";
 import { killIf } from "./steps.ts";
 import { MAX_PASSES, nightWatch } from "./workflow.ts";
 
 // The job id stays the same across restarts. Re-running the same job resumes it.
-const jobId = process.argv[2] ?? new Date().toISOString().slice(0, 10);
+const jobId = safeJobId(process.argv[2] ?? new Date().toISOString().slice(0, 10));
 const storePath = process.env.NIGHT_WATCH_STORE;
 const store = new FileWorkflowRunStore(storePath ?? ".night-watch/runs.json");
 // runs/ holds the shareable report and log; a custom store keeps its own beside it.
