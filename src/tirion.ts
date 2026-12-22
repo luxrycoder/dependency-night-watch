@@ -25,8 +25,20 @@ export const DEFAULT_MODELS = [
   "nvidia/nemotron-3-ultra-550b-a55b:free",
   "z-ai/glm-5.3:free",
   "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "prime-intellect/intellect-4:free",
+  "recursive/flint-v1.1:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+  "scaledown/toolcall:free",
 ];
 const COOLDOWN_MS = 30 * 60_000;
+/**
+ * Tirion only reads and edits: Night Watch runs the checks. Without a shell or network tool there
+ * is nothing to ask permission for. Names are from `tirion permissions tools`.
+ */
+export const REPAIR_TOOLS = ["read_slice", "list_dir", "tree_view", "grep", "glob", "apply_patch", "write_file"];
 const unavailableUntil = new Map<string, number>();
 export const resetModelCooldowns = () => unavailableUntil.clear();
 
@@ -61,7 +73,11 @@ export async function repairWithTirion(request: RepairRequest): Promise<void> {
       return await runOnce(request, model);
     } catch (error) {
       if (!(error instanceof ProviderProblem)) throw error;
-      unavailableUntil.set(model, Date.now() + COOLDOWN_MS);
+      // OpenRouter's daily cap covers every free model, so trying the others only wastes minutes.
+      const capped = /free-models-per-day/.test(error.message);
+      for (const m of capped ? modelList().filter((m) => m.endsWith(":free")) : [model]) {
+        unavailableUntil.set(m, Date.now() + COOLDOWN_MS);
+      }
       tried.push(model);
       last = error;
     }
@@ -91,6 +107,7 @@ async function runOnce(request: RepairRequest, model: string): Promise<void> {
       "--format", "result-json",
       "--result-file", resultFile,
       "--ephemeral",
+      ...REPAIR_TOOLS.flatMap((tool) => ["--allow-tool", tool]),
       ...(model === "default" ? [] : ["--build-base-model", model]),
     ];
     const result = await runTool(file, args, { cwd: request.dir, timeoutMs: (FIFTEEN_MINUTES + 60) * 1000 });
@@ -103,6 +120,9 @@ async function runOnce(request: RepairRequest, model: string): Promise<void> {
       } catch {
         // no result file: use stderr
       }
+      // Tirion names what it wanted to do on a `permission:` line; keep it, or the refusal is a mystery.
+      const asked = result.stderr.split("\n").filter((l) => l.includes("permission:")).join(" ").trim().slice(0, 300);
+      if (asked) detail = `${asked} | ${detail}`;
       const message = `Tirion did not finish (exit ${result.code}, model ${model}): ${detail}`;
       throw isProviderProblem(detail, result.code) ? new ProviderProblem(message) : new Error(message);
     }

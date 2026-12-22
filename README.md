@@ -20,7 +20,7 @@ Your own checkout is never touched. An existing `night-watch/` branch is replace
 
 ### When tests fail
 
-[Tirion](src/tirion.ts), a headless coding agent running sandboxed, gets the test output and up to two tries to fix the code. Night Watch re-runs the tests itself, and commits the repair only if they pass. A repair that changes `package.json`, a lockfile, a test file or test runner settings (matched by common names) is rejected.
+[Tirion](src/tirion.ts), a headless coding agent running sandboxed, gets the test output and up to two tries to fix the code, with read, search and edit tools only (no shell or network). Night Watch re-runs the tests itself, and commits the repair only if they pass. A repair that changes `package.json`, a lockfile, a test file or test runner settings (matched by common names) is rejected.
 
 ## Status
 
@@ -49,7 +49,7 @@ Leave out `NIGHT_WATCH_MODE` for a dry, stubbed run. The job id defaults to toda
 | `NIGHT_WATCH_MAX_ATTEMPTS` | `2` | Tries per package before it is skipped. |
 | `NIGHT_WATCH_CHECKS` | `test` | npm scripts that must pass, in order, e.g. `lint,test:unit`. |
 | `NIGHT_WATCH_REPAIR` | on | `off` skips Tirion. |
-| `NIGHT_WATCH_TIRION_MODELS` | three free OpenRouter models | Models to try, in order. A failing one is skipped for 30 minutes. |
+| `NIGHT_WATCH_TIRION_MODELS` | ten free OpenRouter models | Models to try, in order. A failing one is skipped for 30 minutes. |
 | `NIGHT_WATCH_OPEN_PRS` | off | `1` pushes branches and opens draft pull requests. |
 | `NIGHT_WATCH_SONAR_PROJECT` | none | Sonar project key whose quality gate the pull request must pass. |
 | `NIGHT_WATCH_CI_TIMEOUT_MS` | 60 minutes | How long to wait for CI. |

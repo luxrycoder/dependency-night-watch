@@ -28,7 +28,7 @@ before(() => {
 });
 afterEach(() => {
   resetModelCooldowns();
-  for (const v of ["NIGHT_WATCH_TIRION_MODELS", "FAKE_TIRION_BAD_MODELS", "FAKE_NEED_FIX", "FAKE_TIRION_EXIT", "FAKE_TIRION_NOOP", "FAKE_TIRION_LOG"]) delete process.env[v];
+  for (const v of ["NIGHT_WATCH_TIRION_MODELS", "FAKE_TIRION_BAD_MODELS", "FAKE_TIRION_DAILY_LIMIT", "FAKE_NEED_FIX", "FAKE_TIRION_EXIT", "FAKE_TIRION_NOOP", "FAKE_TIRION_LOG"]) delete process.env[v];
 });
 after(() => {
   delete process.env.NIGHT_WATCH_NPM_CLI;
@@ -52,6 +52,8 @@ test("Tirion repairs a failing update and the repair is committed", async () => 
   assert.equal(flag("--access"), "workspace");
   assert.equal(flag("--prompt-permission-mode"), "fail-on-ask");
   assert.ok(args.includes("--ephemeral"));
+  const allowed = args.filter((_, i) => args[i - 1] === "--allow-tool");
+  assert.ok(allowed.includes("apply_patch") && !allowed.includes("shell"), allowed.join());
   assert.match(flag("--prompt"), /left/);
 });
 
@@ -129,4 +131,12 @@ test("the word default uses Tirion's saved model", async () => {
   const log = logFile();
   await repairWithTirion(request());
   assert.ok(!readFileSync(log, "utf8").includes("--build-base-model"));
+});
+
+test("the daily free cap stops at the first free model", async () => {
+  process.env.NIGHT_WATCH_TIRION_MODELS = "a:free,b:free";
+  process.env.FAKE_TIRION_DAILY_LIMIT = "1";
+  const log = logFile();
+  await assert.rejects(repairWithTirion(request()), /No Tirion model was usable \(tried a:free\)/);
+  assert.deepEqual(modelsTried(log), ["a:free"]);
 });

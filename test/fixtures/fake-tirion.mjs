@@ -9,6 +9,10 @@ if ((process.env.FAKE_TIRION_BAD_MODELS ?? "").split(",").includes(model)) {
   console.error("provider request failed: OpenRouter 404 Not Found");
   process.exit(1);
 }
+if (process.env.FAKE_TIRION_DAILY_LIMIT) {
+  console.error("provider request failed: OpenRouter 429: Rate limit exceeded: free-models-per-day");
+  process.exit(1);
+}
 const dir = args[args.indexOf("-C") + 1];
 if (process.env.FAKE_TIRION_EXIT) {
   console.error("provider unavailable");
