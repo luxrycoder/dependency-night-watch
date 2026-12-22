@@ -54,6 +54,10 @@ Leave out `NIGHT_WATCH_MODE` for a dry, stubbed run. The job id defaults to toda
 | `NIGHT_WATCH_SONAR_PROJECT` | none | Sonar project key whose quality gate the pull request must pass. |
 | `NIGHT_WATCH_CI_TIMEOUT_MS` | 60 minutes | How long to wait for CI. |
 
+## Morning Report
+
+Every run writes `runs/<job>.md` (what was updated, what needs a person, and why) and `runs/<job>.jsonl`, a timestamped log that survives restarts. Local paths are removed from both. Re-running a finished job rewrites its report. `NIGHT_WATCH_RUNS_DIR` changes the folder.
+
 ## Tests
 
 ```bash

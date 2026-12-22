@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   AgentWorkflowRunner,
   FileWorkflowRunStore,
@@ -7,12 +7,18 @@ import {
   workflowRunStoreToolJournal,
   type AgentWorkflowRunInput,
 } from "@future-agi/omega-core";
+import { logEvent, readEvents, writeReport, type ReportRun } from "./report.ts";
 import { killIf } from "./steps.ts";
 import { MAX_PASSES, nightWatch } from "./workflow.ts";
 
 // The job id stays the same across restarts. Re-running the same job resumes it.
 const jobId = process.argv[2] ?? new Date().toISOString().slice(0, 10);
-const store = new FileWorkflowRunStore(process.env.NIGHT_WATCH_STORE ?? ".night-watch/runs.json");
+const storePath = process.env.NIGHT_WATCH_STORE;
+const store = new FileWorkflowRunStore(storePath ?? ".night-watch/runs.json");
+// runs/ holds the shareable report and log; a custom store keeps its own beside it.
+const runsDir = process.env.NIGHT_WATCH_RUNS_DIR ?? (storePath ? join(dirname(storePath), "runs") : "runs");
+const events = join(runsDir, `${jobId}.jsonl`);
+process.env.NIGHT_WATCH_EVENTS = events;
 const { workflow, tools } = nightWatch;
 
 const maxAttempts = Number(process.env.NIGHT_WATCH_MAX_ATTEMPTS || 2);
@@ -22,8 +28,19 @@ for (const tool of tools) registry.register(tool);
 
 const saved = (await store.list()).find((r) => r.metadata?.jobId === jobId);
 
+/** A report that cannot be written must not turn a finished run into a failed one. */
+function report(run: ReportRun, input: AgentWorkflowRunInput): void {
+  try {
+    const targetRepo = String((input.input as { targetRepo?: unknown }).targetRepo ?? "");
+    console.log(`Morning Report: ${writeReport(runsDir, { jobId, targetRepo, run, events: readEvents(events) })}`);
+  } catch (error) {
+    console.error(`Could not write the Morning Report: ${(error as Error).message}`);
+  }
+}
+
 if (saved?.status === "succeeded") {
   console.log(`Job ${jobId} already finished.`);
+  report(saved.run, saved.input);
 } else {
   const input: AgentWorkflowRunInput = saved?.input ?? {
     // Saved with the job, so a resume keeps the same target.
@@ -56,12 +73,14 @@ if (saved?.status === "succeeded") {
         supersteps: checkpoint.superstep + 1,
       });
       isFirst = false;
+      logEvent("checkpoint", { superstep: checkpoint.superstep });
       killIf("NIGHT_WATCH_KILL_AFTER_CHECKPOINT", String(checkpoint.superstep));
     },
   });
 
   const last = saved?.run.checkpoints.at(-1);
   console.log(last ? `Resuming job ${jobId}.` : `Starting job ${jobId}.`);
+  logEvent(last ? "resume" : "start", { jobId });
   const run =
     saved && last
       ? await runner.resume(workflow, input, {
@@ -73,7 +92,9 @@ if (saved?.status === "succeeded") {
       : await runner.run(workflow, input);
 
   await store.save({ workflow, input, metadata, createdAt: saved?.createdAt, run: { ...run, id: recordId ?? run.id } });
+  logEvent("finish", { status: run.status });
   console.log(`Job ${jobId}: ${run.status}`);
+  report(run, input);
   if (run.status !== "succeeded") {
     for (const step of run.steps) if (step.error) console.error(`${step.nodeId}: ${step.error}`);
     process.exitCode = 1;

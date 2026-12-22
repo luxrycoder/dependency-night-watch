@@ -5,6 +5,7 @@ import { latestTarget, nextPackage, recordKey, remediateNext, stubUpdate, wanted
 import { scoutPackages, type OutdatedPackage } from "./scout.ts";
 import { repairWithTirion } from "./tirion.ts";
 import { publish } from "./publish.ts";
+import { logEvent } from "./report.ts";
 import { verifyBranch } from "./verify.ts";
 import { updateInWorktree } from "./worktree.ts";
 
@@ -74,6 +75,8 @@ export const remediation = defineTool({
           }) : stubUpdate,
       real() ? latestTarget : wantedTarget,
     );
+    const latest = records.find((r, i) => r !== (input.records as unknown as PackageRecord[] | null)?.[i]);
+    if (latest) logEvent("package", { name: latest.name, version: latest.targetVersion, status: latest.status, attempts: latest.attempts, error: latest.error });
     const pending = nextPackage(packages, records, real() ? latestTarget : wantedTarget) ? 1 : 0;
     return { packages, records, pending, targetRepo } as unknown as JsonObject;
   },
@@ -104,7 +107,9 @@ export const verifier = defineTool({
         const verified = verdict.ok ? { ...record, verified: true } : { ...record, verified: false, error: verdict.detail };
         // Touching GitHub is opt-in: NIGHT_WATCH_OPEN_PRS=1.
         const current = packagesFrom(input).find((p) => p.name === record.name)?.current ?? "";
-        records.push(verdict.ok && process.env.NIGHT_WATCH_OPEN_PRS === "1" ? await publish(result.targetRepo, verified, current) : verified);
+        const final = verdict.ok && process.env.NIGHT_WATCH_OPEN_PRS === "1" ? await publish(result.targetRepo, verified, current) : verified;
+        logEvent("verified", { name: final.name, verified: final.verified, pr: final.prUrl, prStatus: final.prStatus, error: final.error });
+        records.push(final);
       }
       return { implemented: false, packages: packagesFrom(input), records } as unknown as JsonObject;
     }

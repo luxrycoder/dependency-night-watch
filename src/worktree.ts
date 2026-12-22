@@ -147,7 +147,13 @@ export async function updateInWorktree(
     for (let round = 1; tests.code !== 0 && repair && round <= rounds; round++) {
       const failure = `${tests.stdout}\n${tests.stderr}`.trim().slice(-3000);
       const before = await snapshot(dir);
-      await repair({ dir, name, from: current, to: target, failure });
+      try {
+        await repair({ dir, name, from: current, to: target, failure });
+      } catch (error) {
+        // Keep why the update failed: the repair's own trouble is the less useful half.
+        const why = failure.split("\n").find((line) => /\berror\b/i.test(line))?.trim().slice(0, 160);
+        throw new Error(`${tests.label} failed${why ? ` (${why})` : ""}, and it could not be repaired: ${(error as Error).message}`);
+      }
       await assertRepairAllowed(dir, before); // before the tests, so a tampered test script never runs
       repaired = true;
       tests = await runTests();

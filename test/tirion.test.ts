@@ -68,7 +68,7 @@ test("when Tirion fails the update fails and nothing is left behind", async () =
   const repo = makeRepo();
   process.env.FAKE_NEED_FIX = "1";
   process.env.FAKE_TIRION_EXIT = "1";
-  await assert.rejects(updateInWorktree(repo, "left", "2.0.0", { repair: repairWithTirion }), /Tirion did not finish/);
+  await assert.rejects(updateInWorktree(repo, "left", "2.0.0", { repair: repairWithTirion }), /npm test failed.*could not be repaired: Tirion did not finish/s);
   assert.equal(git(repo, "branch", "--list", "night-watch/*").trim(), "");
   assert.equal(git(repo, "worktree", "list").trim().split("\n").length, 1);
 });
